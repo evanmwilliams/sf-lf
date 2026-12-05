@@ -1,0 +1,8 @@
+.devcontainer
+.vscode
+
+# Lean/Lake build output and fetched dependencies (batteries)
+.lake/
+
+# macOS
+.DS_Store
