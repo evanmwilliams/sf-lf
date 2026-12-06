@@ -179,7 +179,8 @@ sf_recall statement add_succ : ∀ n m : Nat, n + (succ m) = succ (n + m)
 --  from Basics:
 
 theorem succ_eq_add_one (n : Nat) : succ n = n + one := by
-  sorry
+  rewrite [one_eq_succ_zero, add_succ, add_zero]
+  rfl
 
 --  ## Proof by Induction
 
@@ -317,19 +318,43 @@ theorem beq_self (n : Nat) : (n == n) = true := by
 
 theorem zero_mul (n : Nat) :
     zero * n = zero := by
-  sorry
+  induction n with
+  | zero =>
+    rewrite [mul_zero]
+    rfl
+  | succ n' ih =>
+    rewrite [mul_succ, add_zero, ih]
+    rfl
 
 theorem succ_add (n m : Nat) :
     (succ n) + m = succ (n + m) := by
-  sorry
+  induction m with
+  | zero =>
+    rewrite [add_zero, add_zero]
+    rfl
+  | succ m' ih =>
+    rewrite [add_succ, add_succ, ih]
+    rfl
 
 theorem add_comm (n m : Nat) :
     n + m = m + n := by
-  sorry
+  induction m with
+  | zero =>
+    rewrite [add_zero, zero_add]
+    rfl
+  | succ m' ih =>
+    rewrite [add_succ, succ_add, ih]
+    rfl
 
 theorem add_assoc (n m p : Nat) :
     n + (m + p) = (n + m) + p := by
-  sorry
+  induction p with
+  | zero =>
+    rewrite [add_zero, add_zero]
+    rfl
+  | succ p' ih =>
+    rewrite [add_succ, add_succ, add_succ, ih]
+    rfl
 
 --  ### Tip: The `rw` Tactic
 
@@ -381,7 +406,11 @@ attribute [irreducible] double
 --  instead of `rewrite`.
 
 theorem double_add (n : Nat) : double n = n + n := by
-  sorry
+  induction n with
+  | zero =>
+    rw [double_zero, zero_add]
+  | succ n' ih =>
+    rw [double_succ, succ_add, add_succ, ih]
 
 --  ## Proofs Within Proofs
 
@@ -648,7 +677,11 @@ theorem add_comm' (n m : Nat) : n + m = m + n := by
 
 theorem one_mul (p : Nat) :
     one * p = p := by
-  sorry
+  induction p with
+  | zero =>
+    rw [mul_zero]
+  | succ p' ih =>
+    rw [mul_succ, ih, succ_eq_add_one]
 
 --  (End of exercise)
 
@@ -661,7 +694,14 @@ theorem one_mul (p : Nat) :
 
 theorem two_mul (p : Nat) :
     two * p = p + p := by
-  sorry
+  induction p with
+  | zero =>
+    rw [mul_zero, add_zero]
+  | succ p' ih =>
+    rw [mul_succ, add_succ, succ_add]
+    rw [ih]
+    rw [two_eq_succ_one, one_eq_succ_zero, add_succ, add_succ, add_zero]
+
 
 --  ### Exercise (3 stars): mul_comm ⭐⭐⭐
 
@@ -669,18 +709,25 @@ theorem two_mul (p : Nat) :
 --  `add_shuffle3`. You don't need to use induction.
 
 theorem add_shuffle3 (n m p : Nat) : n + m + p = n + p + m := by
-  sorry
+  rw [←add_assoc, add_comm m p, add_assoc]
 
 theorem succ_mul (m n : Nat) :
     (succ n) * m = (n * m) + m := by
-  sorry
+  induction m with
+  | zero =>
+    rw [mul_zero, mul_zero, add_zero]
+  | succ m' ih =>
+    rw [mul_succ, mul_succ, ih, add_succ, add_succ, add_shuffle3]
 
 --  Now prove commutativity of multiplication.
 
 theorem mul_comm (m n : Nat) :
     m * n = n * m := by
-  sorry
-
+  induction n with
+  | zero =>
+    rw [mul_zero, zero_mul]
+  | succ n' ih =>
+    rw [mul_succ, succ_mul, ih]
 --  ### Exercise (3 stars): more_exercises (Optional) ⭐⭐⭐
 
 --  Take a piece of paper. For each of the following theorems, first
@@ -692,27 +739,51 @@ theorem mul_comm (m n : Nat) :
 
 theorem ble_refl (n : Nat) :
     Nat.ble n n = true := by
-  sorry
+  induction n with
+  | zero =>
+    rw [zero_ble]
+  | succ n' ih =>
+    rw [succ_ble_succ]
+    exact ih
 
 theorem andb_false (b : Bool) :
     (b && false) = false := by
-  sorry
+  cases b with
+  | false =>
+    rw [Bool.false_and]
+  | true =>
+    rw [Bool.true_and]
 
 theorem all3_spec (b c : Bool) :
     ((b && c) || ((!b) || (!c))) = true := by
-  sorry
+  cases b with
+  | false =>
+    rfl
+  | true =>
+    cases c with
+    | false => rfl
+    | true => rfl
 
 theorem right_distrib (n m p : Nat) :
     (n + m) * p = (n * p) + (m * p) := by
-  sorry
+  induction p with
+  | zero =>
+    rw [mul_zero, mul_zero, mul_zero, add_zero]
+  | succ p' ih =>
+    rw [mul_succ, mul_succ, mul_succ, ih, add_assoc, add_assoc, add_shuffle3 (n * p') (m * p') n]
 
 theorem left_distrib (n m p : Nat) :
     p * (n + m) = (p * n) + (p * m) := by
-  sorry
+  rw [mul_comm, right_distrib, mul_comm n p, mul_comm m p]
 
 theorem mul_assoc (n m p : Nat) :
     n * (m * p) = (n * m) * p := by
-  sorry
+  induction p with
+  | zero =>
+    rw [mul_zero, mul_zero, mul_zero]
+  | succ p' ih =>
+    rw [mul_succ, mul_succ, left_distrib, ih]
+
 
 --  ## A New Tactic Combinator: `<;>`
 
@@ -763,19 +834,25 @@ inductive Bin : Type where
 --  definitions of `incr` and `binToNat`, below, with your solution from
 --  Basics, so that this file can be graded on its own.
 
-def incr (m : Bin) : Bin
-  := sorry
+def incr (m : Bin) : Bin :=
+  match m with
+  | Bin.z => Bin.b1 Bin.z
+  | Bin.b0 m' => Bin.b1 m'
+  | Bin.b1 m' => Bin.b0 (incr m')
 
-theorem incr_z : incr .z = .b1 .z := sorry
-theorem incr_b0 m : incr (.b0 m) = .b1 m := sorry
-theorem incr_b1 m : incr (.b1 m) = .b0 (incr m) := sorry
+theorem incr_z : incr .z = .b1 .z := by rfl
+theorem incr_b0 (m : Bin) : incr (.b0 m) = .b1 m := by rfl
+theorem incr_b1 (m : Bin) : incr (.b1 m) = .b0 (incr m) := by rfl
 
-def binToNat (m : Bin) : Nat
-  := sorry
+def binToNat (m : Bin) : Nat :=
+  match m with
+  | Bin.z => zero
+  | Bin.b0 m' => binToNat m' * two
+  | Bin.b1 m' => binToNat m' * two + one
 
-theorem binToNat_z : binToNat .z = zero := sorry
-theorem binToNat_b0 m : binToNat (.b0 m) = mul (binToNat m) two := sorry
-theorem binToNat_b1 m : binToNat (.b1 m) = add (mul (binToNat m) two) one := sorry
+theorem binToNat_z : binToNat .z = zero := by rfl
+theorem binToNat_b0 (m : Bin) : binToNat (.b0 m) = binToNat m * two := by rfl
+theorem binToNat_b1 (m : Bin) : binToNat (.b1 m) = binToNat m * two + one := by rfl
 
 --  THE FOLLOWING DETAILS CAN BE SKIPPED
 attribute [pp_nodot] Bin.b0 Bin.b1
@@ -805,14 +882,26 @@ attribute [pp_nodot] Bin.b0 Bin.b1
 
 theorem bin_to_nat_pres_incr (b : Bin) :
     binToNat (incr b) = (binToNat b) + one := by
-  sorry
+  induction b with
+  | z =>
+    rw [incr_z, binToNat_b1, binToNat_z, zero_mul]
+  | b0 b' ih =>
+    rw [incr_b0, binToNat_b1, binToNat_b0]
+  | b1 b' ih =>
+    rw [incr_b1, binToNat_b0, binToNat_b1, ih, right_distrib, one_mul_two, ←add_assoc, one_plus_one_eq_two]
 
 --  ### Exercise (3 stars): nat_bin_nat ⭐⭐⭐
 
 --  Write a function to convert natural numbers to binary numbers. Also
 --  write some simplification lemmas for it.
 
-def natToBin (n : Nat) : Bin := sorry
+def natToBin (n : Nat) : Bin :=
+  match n with
+  | zero => .z
+  | succ n' => incr (natToBin n')
+
+theorem natToBin_zero : natToBin zero = .z := by rfl
+theorem natToBin_succ (n : Nat) : natToBin (succ n) = incr (natToBin n) := by rfl
 
 --  FILL IN HERE
 
@@ -828,7 +917,11 @@ def natToBin (n : Nat) : Bin := sorry
 
 theorem nat_bin_nat (n : Nat) :
     binToNat (natToBin n) = n := by
-  sorry
+  induction n with
+  | zero =>
+    rw [natToBin_zero, binToNat_z]
+  | succ n' ih =>
+    rw [natToBin_succ, bin_to_nat_pres_incr, ih, one_eq_succ_zero, add_succ, add_zero]
 
 --  ## Bin to Nat and Back (Advanced)
 
@@ -850,26 +943,41 @@ sf_expect_failure_in
 
 theorem double_incr (n : Nat) :
     double (succ n) = (double n) + two := by
-  sorry
+  induction n with
+  | zero =>
+    rw [double_succ, double_zero, zero_add, ←one_eq_succ_zero, ←two_eq_succ_one]
+  | succ n' ih =>
+    rw [double_succ, ih, succ_eq_add_one, succ_eq_add_one, ←add_assoc,one_plus_one_eq_two]
 
 --  Now define a similar doubling function for `Bin`.
 
-def doubleBin (b : Bin) : Bin := sorry
+def doubleBin (b : Bin) : Bin :=
+  match b with
+  | .z => .z
+  | _ => .b0 b
 
 --  Fill in the characterizing lemmas for this definition below:
 
 --  FILL IN HERE
+theorem doubleBin_z : doubleBin .z = .z := by rfl
+theorem doubleBin_b0 (m : Bin) : doubleBin (.b0 m) = .b0 (.b0 m) := by rfl
+theorem doubleBin_b1 (m : Bin) : doubleBin (.b1 m) = .b0 (.b1 m) := by rfl
 
 --  Check that your function correctly doubles zero.
 
-theorem double_bin_zero : doubleBin .z = .z := sorry
+theorem double_bin_zero : doubleBin .z = .z := by rfl
 
 --  Prove this lemma, which corresponds to `double_incr`.
 
 theorem double_incr_bin (b : Bin) :
     doubleBin (incr b) = incr (incr (doubleBin b)) := by
-  sorry
-
+  cases b with
+  | z =>
+    rw [incr_z, doubleBin_b1, doubleBin_z, incr_z, incr_b1, incr_z]
+  | b0 b' =>
+    rw [incr_b0, doubleBin_b1, doubleBin_b0, incr_b0, incr_b1, incr_b0]
+  | b1 b' =>
+    rw [incr_b1, doubleBin_b0, doubleBin_b1, incr_b0, incr_b1, incr_b1]
 --  (End of exercise)
 
 --  Let's return to our desired theorem:
@@ -887,6 +995,9 @@ sf_expect_failure_in
 --  mind before going on to the next part. If you're stuck on this, think
 --  about alternative implementations of `doubleBin` that might have failed
 --  to satisfy `double_bin_zero` yet otherwise seem correct.
+
+-- As an example, consider .b0 .z or .b1 (.b0 .z). We'll get back the number without the leading zero, but that violates the definition of the theorem.
+
 --
 --  To solve this problem, we can introduce a *normalization* function that
 --  selects the simplest `Bin` out of all the equivalent `Bin`s. Then we
@@ -903,17 +1014,27 @@ sf_expect_failure_in
 --  the `Bin` and *only* processes each bit once. Do not try to "look
 --  ahead" at future bits, as this will complicate the proof.
 
-def normalize (b : Bin) : Bin := sorry
+def normalize (b : Bin) : Bin :=
+  match b with
+  | .z => .z
+  | .b0 (b') => doubleBin (normalize b')
+  | .b1 (b') => incr (doubleBin (normalize b'))
 
 --  Also specify the characterizing lemmas for this definition:
 
 --  FILL IN HERE
+theorem normalize_z : normalize .z = .z := by rfl
+theorem normalize_b0 (m : Bin) : normalize (.b0 m) = doubleBin (normalize m) := by rfl
+theorem normalize_b1 (m : Bin) : normalize (.b1 m) = incr (doubleBin (normalize m)) := by rfl
 
 --  Next, it would be a good idea to do some `example` proofs to check that
 --  your definition of `normalize` works the way you intend before you
 --  proceed. They won't be graded, but do fill in a few below.
 
 --  FILL IN HERE
+example : normalize (.b0 (.b0 .z)) = .z := by rfl
+example : normalize (.b1 (.b0 .z)) = .b1 .z := by rfl
+example : normalize (.b0 (.b1 .z)) = .b0 (.b1 .z) := by rfl
 
 --  Now that we have defined all of our functions and their characterizing
 --  lemmas, we mark the definitions irreducible as usual. From here on,
@@ -932,10 +1053,26 @@ attribute [irreducible] normalize doubleBin natToBin incr binToNat
 
 --  FILL IN HERE
 
+theorem natToBin_mul_two (n : Nat) : natToBin (n * two) = doubleBin (natToBin n) := by
+  induction n with
+  | zero =>
+    rw [zero_mul, natToBin_zero, doubleBin_z]
+  | succ n' ih =>
+    rw [succ_mul, natToBin_succ, double_incr_bin, ←ih]
+    rw [two_eq_succ_one, add_succ, ←succ_eq_add_one, natToBin_succ, natToBin_succ]
+
+theorem natToBin_mul_two_plus_one (n : Nat) : natToBin (n * two + one) = incr (doubleBin (natToBin n)) := by
+  rw [←succ_eq_add_one, natToBin_succ, natToBin_mul_two]
+
 theorem bin_nat_bin (b : Bin) :
     natToBin (binToNat b) = normalize b := by
-  sorry
-
+  induction b with
+  | z =>
+    rw [binToNat_z, natToBin_zero, normalize_z]
+  | b0 b' ih =>
+    rw [binToNat_b0, natToBin_mul_two, normalize_b0, ih]
+  | b1 b' ih =>
+    rw [binToNat_b1, natToBin_mul_two_plus_one, normalize_b1, ih]
 --  (End of exercise)
 
 end NatToBin
