@@ -90,7 +90,7 @@ example (n m : Nat) (h : n = m) : n = m := by
 --  to exactly close the current goal.
 
 example (n m : Nat) : n + m = m + n := by
-  exact?
+  exact Nat.add_comm n m
 
 --  Output:
 --    Try this:
@@ -113,7 +113,7 @@ example (n m : Nat) : n + m = m + n := by
 --  *rewrite* (rather than *complete*) the current goal.
 
 example (n m : Nat) : n + m = m + n := by
-  rw?
+  rw [Nat.add_comm]
 
 --  Output:
 --    Try this:
@@ -125,11 +125,12 @@ example (n m : Nat) : n + m = m + n := by
 --  completing the proof; you will need to carefully look through its
 --  suggestions to see which ones seem useful.
 
-sf_expect_failure_in
-  example (n m k : Nat) :
-     (n + m) + k = m + (n + k) := by
-    -- lots of suggestions to look through here!
-    rw?
+-- sf_expect_failure_in
+example (n m k : Nat) :
+    (n + m) + k = m + (n + k) := by
+  -- lots of suggestions to look through here!
+  rw [Nat.add_right_comm]
+  rw [Nat.add_comm]
 
 --  We strongly recommend against blindly using `rw?` and accepting its
 --  suggestions without due consideration! You will find this to be a slow
@@ -145,11 +146,12 @@ sf_expect_failure_in
 
 theorem mul_three (n : Nat) :
     3 * n = n + n + n := by
-  sorry
+  rw [Nat.add_one_mul, Nat.two_mul]
 
 theorem mul_three_beq (n : Nat) :
     (3 * n == n + n + n) = true := by
-  sorry
+  rw [← mul_three]
+  rw [Nat.beq_eq_true_eq]
 
 --  ## Structuring Proofs with `calc`
 
@@ -216,7 +218,12 @@ theorem succ_mul_succ (n m : Nat) :
 
 theorem succ_mul_succ' (n m : Nat) :
     (n + 1) * (m + 1) = n * m + n + m + 1 := by
-  sorry
+  calc (n + 1) * (m + 1)
+    _ = n * (m + 1) + 1 * (m + 1) := by rw [Nat.add_mul]
+    _ = n * (m + 1) + (m + 1) := by rw [Nat.one_mul]
+    _ = n * m + n * 1 + (m + 1) := by rw [Nat.mul_add]
+    _ = n * m + n + (m + 1) := by rw [Nat.mul_one]
+    _ = n * m + n + m + 1 := by rw [← Nat.add_assoc]
 
 --  (End of exercise)
 
@@ -300,7 +307,9 @@ example (n : Nat) : addThrice n = n + addTwice n := by
 --  as appropriate.
 
 theorem rwUnfold (n m : Nat) (h : m = n) : addThrice m = n + (n + n) := by
-  sorry
+  rw [addThrice]
+  rw [h]
+  rw [Nat.add_assoc]
 
 --  (End of exercise)
 
@@ -478,7 +487,12 @@ example (n : Nat) : Nat.double (n + 0) = Nat.double n := by
 
 theorem Nat.even_succ (n : Nat) :
     (n + 1).even = !(n.even) := by
-  sorry
+  induction n with
+  | zero =>
+    rfl
+  | succ n' ih =>
+    repeat rw [Nat.add_one]
+    rw [even, ih, Bool.not_not]
 
 --  (End of exercise)
 
@@ -493,12 +507,21 @@ theorem Nat.double_succ (n : Nat) : (n + 1).double = n.double + 2 := by rfl
 --  ### Exercise (2 stars): double_add ⭐⭐
 
 theorem Nat.double_add (n : Nat) : n.double = n + n := by
-  sorry
+  induction n with
+  | zero =>
+    rw [double_zero]
+  | succ n' ih =>
+    rw [add_one, add_succ, succ_add, double_succ, ih]
 
 --  ### Exercise (2 stars): double_mul ⭐⭐
 
 theorem Nat.double_mul (n : Nat) : n.double = 2 * n := by
-  sorry
+  induction n with
+  | zero =>
+    rw [double_zero]
+  | succ n' ih =>
+    rw [double_succ, ih]
+    rw [Nat.left_distrib]
 
 --  (End of exercise)
 
