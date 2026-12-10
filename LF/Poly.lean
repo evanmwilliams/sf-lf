@@ -390,13 +390,21 @@ inductive Grumble (α : Type) : Type where
 
 --  Which of the following are well-typed elements of `Grumble α` for some
 --  type `α`? (Add YES or NO to each line.)
---  - `Grumble.d (Mumble.b Mumble.a 5)`
---  - `@Grumble.d Mumble (Mumble.b Mumble.a 5)`
---  - `@Grumble.d Bool (Mumble.b Mumble.a 5)`
---  - `@Grumble.e Bool true`
---  - `@Grumble.e Mumble (Mumble.b Mumble.c 0)`
---  - `@Grumble.e Bool (Mumble.b Mumble.c 0)`
---  - `Mumble.c`
+--  - `Grumble.d (Mumble.b Mumble.a 5)` YES
+#check Grumble.d (Mumble.b Mumble.a 5)
+--  - `@Grumble.d Mumble (Mumble.b Mumble.a 5)` YES - Grumble Mumble
+#check @Grumble.d Mumble (Mumble.b Mumble.a 5)
+--  - `@Grumble.d Bool (Mumble.b Mumble.a 5)` YES - Grumble Bool
+#check @Grumble.d Bool (Mumble.b Mumble.a 5)
+--  - `@Grumble.e Bool true` YES - Grumble Bool
+#check @Grumble.e Bool true
+--  - `@Grumble.e Mumble (Mumble.b Mumble.c 0)` YES - Grumble Mumble
+#check @Grumble.e Mumble (Mumble.b Mumble.c 0)
+--  - `@Grumble.e Bool (Mumble.b Mumble.c 0)` NO - argument x should be a Bool
+sf_expect_failure_in
+  #check @Grumble.e Bool (Mumble.b Mumble.c 0)
+--  - `Mumble.c` NO - Mumble
+#check Mumble.c
 
 --  #### Exercises
 
@@ -428,15 +436,27 @@ theorem rev_cons {α : Type} {x : α} {l : List α} :
 
 theorem append_nil {α : Type} {l : List α} :
     l ++ [] = l := by
-  sorry
+  induction l with
+  | nil =>
+    rw [List.nil_append]
+  | cons n l' ih =>
+    rw [List.cons_append, ih]
 
 theorem append_assoc {α : Type} {l₁ l₂ l₃ : List α} :
     l₁ ++ l₂ ++ l₃ = l₁ ++ (l₂ ++ l₃) := by
-  sorry
+  induction l₁ with
+  | nil =>
+    rw [List.nil_append, List.nil_append]
+  | cons n l₁' ih =>
+    rw [List.cons_append, List.cons_append, List.cons_append, ih]
 
 theorem append_length {α : Type} {l₁ l₂ : List α} :
     (l₁ ++ l₂).length = l₁.length + l₂.length := by
-  sorry
+  induction l₁ with
+  | nil =>
+    rw [List.nil_append, List.length_nil, Nat.zero_add]
+  | cons n l₁' ih =>
+    rw [List.cons_append, List.length_cons, List.length_cons, ih, Nat.add_right_comm]
 
 --  ### Exercise (2 stars): more_poly_exercises ⭐⭐
 
@@ -444,11 +464,20 @@ theorem append_length {α : Type} {l₁ l₂ : List α} :
 
 theorem reverse_append {α : Type} {l₁ l₂ : List α} :
     (l₁ ++ l₂).rev = l₂.rev ++ l₁.rev := by
-  sorry
+  induction l₁ with
+  | nil =>
+    rw [List.nil_append, rev_nil, append_nil]
+  | cons n l₁' ih =>
+    rw [List.cons_append, rev_cons, rev_cons, ih, append_assoc]
 
 theorem reverse_reverse {α : Type} (l : List α) :
     l.rev.rev = l := by
-  sorry
+  induction l with
+  | nil =>
+    rw [rev_nil, rev_nil]
+  | cons n l' ih =>
+    rw [rev_cons, reverse_append, ih, rev_cons, rev_nil]
+    rw [List.nil_append, List.singleton_append]
 
 --  ### Polymorphic Pairs
 
@@ -531,6 +560,7 @@ theorem zip_cons_cons {α β : Type} {x : α} {y : β} {l₁ : List α} {l₂ : 
 --    `#eval zip [1, 2] [false, false, true, true]`
 --
 --    print?
+#eval zip [1, 2] [false, false, true, true]
 
 --  ### Exercise (3 stars): unzip (Manually graded) ⭐⭐⭐
 
@@ -544,16 +574,29 @@ theorem zip_cons_cons {α β : Type} {x : α} {y : β} {l₁ : List α} {l₂ : 
 --  you can use `dsimp only` to simplify expressions accessing the `fst` or
 --  `snd` elements of a pair.
 
-def unzip {α : Type} {β : Type} (l : List (α × β)) : List α × List β := sorry
+def unzip {α : Type} {β : Type} (l : List (α × β)) : List α × List β :=
+  match l with
+  | [] => ([], [])
+  | (x, y) :: t => match unzip t with
+    | (xs, ys) => (x :: xs, y :: ys)
+
+-- unzip [(1, true), (2, false), (3, true)] = ([1, 2, 3], [true, false, true])
+
+theorem unzip_nil {α β : Type} : unzip ([] : List (α × β)) = ([], []) := by rfl
+
+theorem unzip_cons {α β : Type} {x : α } {y : β} {l : List (α × β)} :
+  unzip ((x, y) :: l) = match unzip l with
+    | (xs, ys) => (x :: xs, y :: ys) := by
+  rfl
 
 theorem unzip_test1 : unzip [(1, false), (2, true)] = ([1, 2], [false, true]) := by
-  sorry
+  rfl
 
 theorem unzip_test_fst : (unzip [(1, false), (2, true)]).fst = [1, 2] := by
-  sorry
+  rw [unzip_cons, unzip_cons, unzip]
 
 theorem unzip_test_snd : (unzip [(1, false), (2, true)]).snd = [false, true] := by
-  sorry
+  rw [unzip_cons, unzip_cons, unzip]
 
 --  ### Polymorphic Options
 
@@ -599,16 +642,19 @@ example : nth? [true] 2 = none := by rfl
 --  function from the last chapter. Be sure that it passes the unit tests
 --  below.
 
-def head? {α : Type} (l : List α) : Option α := sorry
+def head? {α : Type} (l : List α) : Option α :=
+  match l with
+  | [] => none
+  | x :: _ => some x
 
-theorem head?_nil {α : Type} : head? ([] : List α) = none := sorry
+theorem head?_nil {α : Type} : head? ([] : List α) = none := by rfl
 
 theorem head?_cons {α : Type} {head : α} {tail : List α} : head? (head :: tail) = some head :=
-  sorry
+  by rfl
 
-theorem test_head?1 : head? [1, 2] = some 1 := sorry
+theorem test_head?1 : head? [1, 2] = some 1 := by rfl
 
-theorem test_head?2 : head? [[1], [2]] = some [1] := sorry
+theorem test_head?2 : head? [[1], [2]] = some [1] := by rfl
 
 --  ## Functions as Data
 
@@ -651,6 +697,12 @@ def filter {α : Type} (test : α → Bool) (l : List α) : List α :=
   | x :: l' =>
     bif test x then x :: filter test l'
     else filter test l'
+
+-- def filter (α : Type) (test : α -> Bool) (l : List α) : List α :=
+--   match l with
+--   | [] => []
+--   | x :: l' =>
+--     bif test x then x :: filter α test l' else filter α test l'
 
 --  For example, if we apply `filter` to the predicate `Nat.even` and a
 --  list of numbers, it returns a list containing just the even members.
@@ -753,11 +805,12 @@ example : filter (·.length == 1)
 --  `filterEvenGt7` that takes a list of natural numbers as input and
 --  returns a list of just those that are even and greater than `7`.
 
-def filterEvenGt7 (l : List Nat) : List Nat := sorry
+def filterEvenGt7 (l : List Nat) : List Nat :=
+  filter (fun x => x.even && x > 7) l
 
-theorem test_filterEvenGt7_1 : filterEvenGt7 [1, 2, 6, 9, 10, 3, 12, 8] = [10, 12, 8] := sorry
+theorem test_filterEvenGt7_1 : filterEvenGt7 [1, 2, 6, 9, 10, 3, 12, 8] = [10, 12, 8] := by rfl
 
-theorem test_filterEvenGt7_2 : filterEvenGt7 [5, 2, 6, 19, 129] = [] := sorry
+theorem test_filterEvenGt7_2 : filterEvenGt7 [5, 2, 6, 19, 129] = [] := by rfl
 
 --  ### Exercise (3 stars): partition ⭐⭐⭐
 
@@ -769,10 +822,11 @@ theorem test_filterEvenGt7_2 : filterEvenGt7 [5, 2, 6, 19, 129] = [] := sorry
 --  elements in the two sublists should be the same as their order in the
 --  original list.
 
-def partition {α : Type} (test : α → Bool) (l : List α) : List α × List α := sorry
+def partition {α : Type} (test : α → Bool) (l : List α) : List α × List α :=
+  (filter test l, filter (!test ·) l)
 
-theorem test_partition1 : partition (· % 2 != 0) [1, 2, 3, 4, 5] = ([1, 3, 5], [2, 4]) := sorry
-theorem test_partition2 : partition (fun _ => false) [5, 9, 0] = ([], [5, 9, 0]) := sorry
+theorem test_partition1 : partition (· % 2 != 0) [1, 2, 3, 4, 5] = ([1, 3, 5], [2, 4]) := by rfl
+theorem test_partition2 : partition (fun _ => false) [5, 9, 0] = ([], [5, 9, 0]) := by rfl
 
 --  ### Map
 
@@ -782,6 +836,11 @@ def map {α β : Type} (f : α → β) (l : List α) : List β :=
   match l with
   | [] => []
   | head :: tail => f head :: map f tail
+
+-- def map (α β : Type) (f : α → β) (l : List α) : List β :=
+--   match l with
+--   | [] => []
+--   | head :: tail => f head :: map α β f tail
 
 --  It takes a function `f` and a list `l = [n1, n2, n3, ...]` and returns
 --  the list `[f n1, f n2, f n3, ...]`, where `f` has been applied to each
@@ -839,10 +898,22 @@ theorem map_cons {α : Type} {β : Type} {f : α → β} {x : α} {l : List α} 
 --  an auxiliary lemma.)
 
 --  FILL IN HERE
+theorem map_append {α : Type} {β : Type} {f: α → β} {l₁ : List α} {l₂ : List α} :
+  map f (l₁ ++ l₂) = map f l₁ ++ map f l₂ := by
+  induction l₁ with
+  | nil =>
+    rw [List.nil_append, map_nil, List.nil_append]
+  | cons n l₁' ih =>
+    rw [List.cons_append, map_cons, map_cons, ih, List.cons_append]
 
 theorem map_rev {α : Type} {β : Type} {f : α → β} {l : List α} :
     map f l.rev = (map f l).rev := by
-  sorry
+  induction l with
+  | nil =>
+    rw [rev_nil, map_nil, rev_nil]
+  | cons n l' ih =>
+    rw [rev_cons, map_append, ih]
+    rw [map_cons, map_nil, List.append_cons, List.append_nil, map_cons, rev_cons]
 
 --  ### Exercise (2 stars): flat_map ⭐⭐
 
@@ -854,18 +925,24 @@ theorem map_rev {α : Type} {β : Type} {f : α → β} {l : List α} :
 --      flatMap (fun n => [n, n + 1, n + 2]) [1, 5, 10]
 --        = [1, 2, 3, 5, 6, 7, 10, 11, 12]
 
-def flatMap {α β : Type} (f : α → List β) (l : List α) : List β := sorry
+def flatMap {α β : Type} (f : α → List β) (l : List α) : List β :=
+  match l with
+  | [] => []
+  | h :: t => f h ++ flatMap f t
 
 theorem test_flatMap : flatMap (fun n => [n, n, n]) [1, 5, 4]
-  = [1, 1, 1, 5, 5, 5, 4, 4, 4] := sorry
+  = [1, 1, 1, 5, 5, 5, 4, 4, 4] := by rfl
+
+theorem test_flatMap2 : flatMap (fun n => [n, n + 1, n + 2]) [1, 5, 10]
+  = [1, 2, 3, 5, 6, 7, 10, 11, 12] := by rfl
 
 --  (End of exercise)
 
 theorem flatMap_nil {α : Type} {β : Type} (f : α → List β) : flatMap f [] = [] :=
-   sorry
+   by rfl
 
 theorem flatMap_cons {α : Type} {β : Type} (f : α → List β) h t :
-   flatMap f (h :: t) = f h ++ flatMap f t := sorry
+   flatMap f (h :: t) = f h ++ flatMap f t := by rfl
 
 --  Lists are not the only inductive type for which `map` makes sense. Here
 --  is a `map` for the `Option` type:
@@ -967,6 +1044,8 @@ sf_recall
 --  instance where it is useful for `α` and `β` to be different. Can you
 --  think of any others?
 
+-- Using fold to counting the number of true elements in a list
+
 --  ### Functions That Construct Functions
 
 --  Most of the higher-order functions we have talked about so far take
@@ -1048,18 +1127,36 @@ example : foldLength [4, 7, 0] = 3 := by rfl
 
 theorem fold_length_correct {α : Type} {l : List α} :
     foldLength l = l.length := by
-  sorry
+  rw [foldLength]
+  induction l with
+  | nil =>
+    rw [fold_nil, List.length_nil]
+  | cons n l' ih =>
+    rw [fold_cons, ih, List.length_cons]
 
 --  ### Exercise (3 stars): fold_map (Manually graded) ⭐⭐⭐
 
 --  We can also define `map` in terms of `fold`. Finish `foldMap` below.
 
-def foldMap {α β : Type} (f : α → β) (l : List α) : List β := sorry
+def foldMap {α β : Type} (f : α → β) (l : List α) : List β :=
+  fold (fun x acc => f x :: acc) l []
+
+theorem foldMap_test1 : foldMap plus3 [1, 2, 3] = [4, 5, 6] := by rfl
+theorem foldMap_test2 : foldMap plus3 [] = [] := by rfl
+theorem foldMap_test3 : foldMap Nat.odd [1, 2, 3, 4, 5, 6] =
+  [true, false, true, false, true, false] := by rfl
 
 --  Write down a theorem `fold_map_correct` stating that `foldMap` is
 --  correct, and prove it in Lean.
 
---  FILL IN HERE
+theorem fold_map_correct {α β : Type} (f : α → β) (l : List α) :
+  foldMap f l = map f l := by
+  rw [foldMap]
+  induction l with
+  | nil =>
+    rw [fold_nil, map_nil]
+  | cons n l' ih =>
+    rw [fold_cons, ih, map_cons]
 
 --  ### Exercise (2 stars): currying (Advanced) ⭐⭐
 
@@ -1091,7 +1188,8 @@ def prodCurry {α β γ : Type} (f : α × β → γ) (x : α) (y : β) : γ := 
 --  As an exercise, define its inverse, `prodUncurry`. Then prove the
 --  theorems below to show that the two are really inverses.
 
-def prodUncurry {α β γ : Type} (f : α → β → γ) (p : α × β) : γ := sorry
+def prodUncurry {α β γ : Type} (f : α → β → γ) (p : α × β) : γ :=
+  f p.1 p.2
 
 --  As a (trivial) example of the usefulness of currying, we can use it to
 --  shorten one of the examples that we saw above:
@@ -1100,6 +1198,8 @@ example : map (Nat.add 3) [2, 0, 2] = [5, 3, 5] := by rfl
 
 --  Thought exercise: before looking at the output of the following
 --  commands, can you calculate the types of `prodCurry` and `prodUncurry`?
+-- prodCurry: {α β γ : Type} → (α × β → γ) → α → β → γ
+-- prodUncurry {α β γ : Type} → (α → β → γ) → α × β → γ
 
 #check @prodCurry
 #check @prodUncurry
@@ -1112,11 +1212,11 @@ example : map (Nat.add 3) [2, 0, 2] = [5, 3, 5] := by rfl
 
 theorem uncurry_curry {α β γ : Type} {x : α} {y : β} {f : α → β → γ} :
     prodCurry (prodUncurry f) x y = f x y := by
-  sorry
+  rw [prodCurry, prodUncurry]
 
 theorem curry_uncurry {α β γ : Type} {p : α × β} {f : α × β → γ} :
     prodUncurry (prodCurry f) p = f p := by
-  sorry
+  rw [prodUncurry, prodCurry]
 
 --  ### Exercise (2 stars): nth_error_informal (Advanced, Optional, Manually graded) ⭐⭐
 
@@ -1135,6 +1235,22 @@ sf_recall
 --      ∀ (l : List α) (n : Nat), l.length = n → nth? l n = none
 --
 --  Make sure to state the induction hypothesis *explicitly*.
+
+-- Proof: By induction on `l`. There are two cases to consider:
+-- - If `l = []`, we must show `nth? [] n = none`. This follows
+--   immediately from the definition of `nth?`.
+
+-- - Otherwise, `l = x :: l'` for some `x` and `l'`, and the
+--   induction hypothesis tells us that
+--   `l'.length = n' → nth? l' n' = none`, for any `n'`.
+
+--   Let `n` be the length of `l`. We must show that
+--   `nth? (x :: l') n = none`.
+
+--   But we know that `n = l.length = (x :: l').length = l'.length + 1`.
+--   So it's enough to show `nth? l' l'.length = none`, which
+--   follows directly from the induction hypothesis, picking `l'.length`
+--   for `n'`.
 
 --  ### Church Numerals (Advanced)
 
@@ -1216,11 +1332,13 @@ example : two  Nat Nat.succ 0 = 2 := by rfl
 --  `fun X f x => f^(n+1) x` as output. In other words, do it `n` times,
 --  then do it once more.
 
-def scc (n : CNat) : CNat := sorry
 
-example : scc zero = one := sorry
-theorem scc_2 : scc one = two := sorry
-theorem scc_3 : scc two = three := sorry
+def scc (n : CNat) : CNat :=
+  fun (α : Type) (f : α → α) (x : α) => f (n α f x)
+
+example : scc zero = one := by rfl
+theorem scc_2 : scc one = two := by rfl
+theorem scc_3 : scc two = three := by rfl
 
 --  ### Exercise (3 stars): church_plus (Advanced) ⭐⭐⭐
 
@@ -1231,11 +1349,12 @@ theorem scc_3 : scc two = three := sorry
 --
 --  Hint: the "zero" argument to a Church numeral need not be just `x`.
 
-def plus (n m : CNat) : CNat := sorry
+def plus (n m : CNat) : CNat :=
+  fun (α : Type) (f : α → α) (x : α) => n α f (m α f x)
 
-theorem plus_1 : plus zero one = one := sorry
-theorem plus_2 : plus two three = plus three two := sorry
-theorem plus_3 : plus (plus two two) three = plus one (plus three three) := sorry
+theorem plus_1 : plus zero one = one := by rfl
+theorem plus_2 : plus two three = plus three two := by rfl
+theorem plus_3 : plus (plus two two) three = plus one (plus three three) := by rfl
 
 --  ### Exercise (3 stars): church_mult (Advanced) ⭐⭐⭐
 
@@ -1252,12 +1371,13 @@ theorem plus_3 : plus (plus two two) three = plus one (plus three three) := sorr
 --  paradox in which a type contains itself. So leave the type argument
 --  unchanged.
 
-def mult (n m : CNat) : CNat := sorry
+def mult (n m : CNat) : CNat :=
+  fun (α : Type) (f : α → α) (x : α) => n α (m α f) x
 
 
-theorem mult_1 : mult one one = one := sorry
-theorem mult_2 : mult zero (plus three three) = zero := sorry
-theorem mult_3 : mult two three = plus three three := sorry
+theorem mult_1 : mult one one = one := by rfl
+theorem mult_2 : mult zero (plus three three) = zero := by rfl
+theorem mult_3 : mult two three = plus three three := by rfl
 
 --  ### Exercise (3 stars): church_exp (Advanced) ⭐⭐⭐
 
@@ -1269,11 +1389,12 @@ theorem mult_3 : mult two three = plus three three := sorry
 --  Hint: the type argument to a Church numeral need not just be `α`.
 --  Finding the right type can be tricky.
 
-def exp (n m : CNat) : CNat := sorry
+def exp (n m : CNat) : CNat :=
+  fun (α : Type) (f : α → α) (x : α) => m (α → α) (n α) f x
 
-theorem exp_1 : exp two two = plus two two := sorry
-theorem exp_2 : exp three zero = one := sorry
-theorem exp_3 : exp three two = plus (mult two (mult two two)) one := sorry
+theorem exp_1 : exp two two = plus two two := by rfl
+theorem exp_2 : exp three zero = one := by rfl
+theorem exp_3 : exp three two = plus (mult two (mult two two)) one := by rfl
 
 --  (End of exercise)
 
